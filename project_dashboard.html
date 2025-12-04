@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FuelStation Ops: Project Management Dashboard</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        /* Custom Font Import - Inter for clean UI */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f5f5f4; /* Stone-100 warm neutral */
+            color: #1c1917; /* Stone-900 */
+        }
+
+        /* Chart Container Strict Styling */
+        .chart-wrapper {
+            position: relative;
+            width: 100%;
+            /* Removed max-width here to allow for flex layout */
+            height: 300px;
+        }
+
+        /* Card Hover Effects */
+        .project-card {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .project-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        /* Status Indicators for Legend */
+        .status-dot {
+            height: 8px;
+            width: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 6px;
+        }
+        
+        /* Ensure legend list items are small */
+        #status-legend ul li {
+            font-size: 0.75rem; /* text-xs */
+            color: #444; /* text-stone-700 */
+        }
+    </style>
+</head>
+<body class="bg-stone-100 min-h-screen flex flex-col">
+
+    <!-- Navbar -->
+    <nav class="bg-white border-b border-stone-200 shadow-sm sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center gap-3">
+                    <div class="bg-orange-500 text-white p-2 rounded-lg font-bold text-xl">⛽</div>
+                    <div>
+                        <h1 class="text-xl font-bold text-stone-800">FuelStation Ops</h1>
+                        <p class="text-xs text-stone-500">Construction & Maintenance Tracker</p>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div class="text-right hidden sm:block">
+                        <p class="text-sm font-medium text-stone-900" id="current-date">Dec 04, 2025</p>
+                        <p class="text-xs text-stone-500">HQ Project View</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
+
+        <!-- Intro Section -->
+        <div class="mb-8">
+            <h2 class="text-2xl font-bold text-stone-800 mb-2">Portfolio Overview</h2>
+            <p class="text-stone-600 max-w-3xl">
+                This dashboard tracks key infrastructure projects. The second chart provides critical focus on the progress and expected completion dates of active construction sites, helping to manage delivery timelines.
+            </p>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+            <!-- Total Projects -->
+            <div class="bg-white rounded-xl shadow-sm p-5 border-l-4 border-stone-500">
+                <p class="text-sm font-medium text-stone-500 uppercase tracking-wider">Total Projects</p>
+                <div class="mt-2 flex items-baseline">
+                    <p class="text-3xl font-bold text-stone-900" id="kpi-total">0</p>
+                </div>
+            </div>
+            <!-- Active -->
+            <div class="bg-white rounded-xl shadow-sm p-5 border-l-4 border-green-500">
+                <p class="text-sm font-medium text-stone-500 uppercase tracking-wider">Active Construction</p>
+                <div class="mt-2 flex items-baseline">
+                    <p class="text-3xl font-bold text-green-600" id="kpi-active">0</p>
+                    <span class="ml-2 text-sm text-stone-400">sites live</span>
+                </div>
+            </div>
+            <!-- Pipeline -->
+            <div class="bg-white rounded-xl shadow-sm p-5 border-l-4 border-amber-400">
+                <p class="text-sm font-medium text-stone-500 uppercase tracking-wider">In Pipeline</p>
+                <div class="mt-2 flex items-baseline">
+                    <p class="text-3xl font-bold text-amber-500" id="kpi-pipeline">0</p>
+                    <span class="ml-2 text-sm text-stone-400">upcoming</span>
+                </div>
+            </div>
+            <!-- Issues/Hold -->
+            <div class="bg-white rounded-xl shadow-sm p-5 border-l-4 border-red-500">
+                <p class="text-sm font-medium text-stone-500 uppercase tracking-wider">Attention Required</p>
+                <div class="mt-2 flex items-baseline">
+                    <p class="text-3xl font-bold text-red-600" id="kpi-hold">0</p>
+                    <span class="ml-2 text-sm text-stone-400">on hold</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Section -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-10">
+            
+            <!-- Chart 1: Status Distribution (Doughnut & Legend) -->
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-stone-100 flex flex-col">
+                <div class="mb-4">
+                    <h3 class="text-lg font-semibold text-stone-800">Project Status Distribution</h3>
+                    <p class="text-sm text-stone-500">Breakdown of current portfolio by operational phase and listing.</p>
+                </div>
+                <!-- Combined Chart and Legend (using md:flex-row for side-by-side) -->
+                <div class="flex-grow flex flex-col md:flex-row items-center justify-center bg-stone-50 rounded-lg p-4 gap-6">
+                    <!-- Doughnut Chart Container -->
+                    <div class="chart-wrapper w-full md:w-1/2">
+                        <canvas id="statusChart"></canvas>
+                    </div>
+                    <!-- Status Legend/List -->
+                    <div id="status-legend" class="w-full md:w-1/2 md:h-full max-h-80 overflow-y-auto p-4 bg-white rounded-lg border border-stone-200 shadow-inner">
+                        <!-- Legend content generated by JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chart 2: Project Progress & Expected Dates (Bar Chart) -->
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-stone-100 flex flex-col">
+                <div class="mb-4">
+                    <h3 class="text-lg font-semibold text-stone-800">Active Project Progress & Milestones</h3>
+                    <p class="text-sm text-stone-500">Current progress (%) of IN PROGRESS projects, grouped by Engineer.</p>
+                </div>
+                <div class="flex-grow flex items-center justify-center bg-stone-50 rounded-lg py-4">
+                    <div class="chart-wrapper h-[400px] w-full max-w-none">
+                        <canvas id="progressChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filters & Control Bar -->
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-stone-200 mb-6 sticky top-20 z-40">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                
+                <h3 class="text-lg font-bold text-stone-800 whitespace-nowrap">📋 Project Listing</h3>
+                
+                <div class="flex flex-wrap gap-2 w-full md:w-auto">
+                    <!-- Filter: Status -->
+                    <select id="filter-status" class="bg-stone-50 border border-stone-300 text-stone-700 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block p-2.5">
+                        <option value="All">All Statuses</option>
+                        <option value="IN PROGRESS">In Progress</option>
+                        <option value="PIPELINE">Pipeline</option>
+                        <option value="COMPLETED">Completed</option>
+                        <option value="MAINTENANCE">Maintenance</option>
+                        <option value="ON HOLD">On Hold</option>
+                    </select>
+
+                    <!-- Filter: Engineer (Updated Options) -->
+                    <select id="filter-engineer" class="bg-stone-50 border border-stone-300 text-stone-700 text-sm rounded-lg focus:ring-orange-500 focus:border-orange-500 block p-2.5">
+                        <option value="All">All Engineers</option>
+                        <option value="Kalpesh Dave">Kalpesh Dave</option>
+                        <option value="Robin Sharma">Robin Sharma</option>
+                        <option value="Ajit">Ajit</option>
+                        <option value="Maintenance Team">Maintenance Team</option>
+                        <option value="N/A">Unassigned</option>
+                    </select>
+
+                    <!-- Reset Button -->
+                    <button id="reset-filters" class="text-stone-500 hover:text-orange-600 font-medium text-sm px-3 py-2">
+                        Reset
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Project Grid -->
+        <div id="project-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Projects injected via JS -->
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-stone-900 text-stone-400 py-8 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 text-center">
+            <p>&copy; 2025 FuelStation Construction Dept. Internal Use Only.</p>
+        </div>
+    </footer>
+
+    <!-- JS Logic -->
+    <script>
+        // --- DATA STORE (UPDATED) ---
+        const projectsData = [
+            // --- IN PROGRESS PROJECTS (High/Medium Priority) ---
+            {
+                id: "FSN001",
+                name: "Mpika Station",
+                type: "New Station",
+                engineer: "Robin Sharma",
+                teamSize: 9,
+                priority: "High",
+                status: "IN PROGRESS",
+                targetDate: "2025-12-15", 
+                progress: 75,
+                milestone: "Pump Installation & Forecourt Paving",
+                notes: "High priority. Targeting handover to Ops team by end of next week."
+            },
+            {
+                id: "FSN002",
+                name: "Nakonde Station",
+                type: "New Station",
+                engineer: "Kalpesh Dave",
+                teamSize: 9,
+                priority: "High",
+                status: "IN PROGRESS",
+                targetDate: "2025-12-31", 
+                progress: 60,
+                milestone: "Canopy Structure & Underground Tank Commissioning",
+                notes: "High priority. Requires final electrical sign-off before end of year."
+            },
+            {
+                id: "FSN003",
+                name: "Batoka Station",
+                type: "New Station",
+                engineer: "Robin Sharma",
+                teamSize: 9,
+                priority: "Medium",
+                status: "IN PROGRESS",
+                targetDate: "2026-01-31", 
+                progress: 20,
+                milestone: "Site Earthworks & Boundary Walls",
+                notes: "Just commenced construction. Focus on site security and material delivery."
+            },
+            {
+                id: "FSN004",
+                name: "Sinda Station",
+                type: "New Station",
+                engineer: "Ajit",
+                teamSize: 9,
+                priority: "Medium",
+                status: "IN PROGRESS",
+                targetDate: "2026-02-15", 
+                progress: 10,
+                milestone: "Permitting and Initial Site Clearing",
+                notes: "Slow start due to local permit delays. Ajit to push with council."
+            },
+            
+            // --- PIPELINE PROJECTS (Low Priority) ---
+            {
+                id: "FSN005",
+                name: "Livingstone South",
+                type: "New Station",
+                engineer: "Ajit",
+                teamSize: 0,
+                priority: "Low",
+                status: "PIPELINE",
+                targetDate: "2026-06-01",
+                progress: 0,
+                milestone: "Initial Budget Review",
+                notes: "In design phase. Resource loading expected Q2 2026."
+            },
+            {
+                id: "FSN006",
+                name: "Kasumbalesa",
+                type: "New Station",
+                engineer: "Kalpesh Dave",
+                teamSize: 0,
+                priority: "Low",
+                status: "PIPELINE",
+                targetDate: "2026-07-01",
+                progress: 0,
+                milestone: "Land Acquisition Finalized",
+                notes: "Kalpesh's next major assignment after Nakonde completion."
+            },
+            {
+                id: "FSN007",
+                name: "Kasempa",
+                type: "New Station",
+                engineer: "Robin Sharma",
+                teamSize: 0,
+                priority: "Low",
+                status: "PIPELINE",
+                targetDate: "2026-08-01",
+                progress: 0,
+                milestone: "Geotechnical Surveys Scheduled",
+                notes: "Robin's next major assignment after Batoka mobilization."
+            },
+            // CORRECTED: Ndola Truck Park is now a New Pipeline site (Low priority)
+            {
+                id: "FSN008",
+                name: "Ndola Truck Park",
+                type: "New Station",
+                engineer: "N/A",
+                teamSize: 0,
+                priority: "Low",
+                status: "PIPELINE",
+                targetDate: "2026-04-01",
+                progress: 0,
+                milestone: "Feasibility Study Initiation",
+                notes: "Moved from Maintenance to Pipeline status as per request. New build project."
+            },
+
+            // --- MAINTENANCE PROJECTS --- (Only Solwezi remains)
+            {
+                id: "MNT013",
+                name: "Solwezi Station",
+                type: "Minor Maintenance",
+                engineer: "Maintenance Team",
+                teamSize: 3,
+                priority: "Low",
+                status: "MAINTENANCE",
+                targetDate: "2026-01-10",
+                progress: 80,
+                milestone: "Pump Calibration",
+                notes: "Routine maintenance scheduled to complete by the new year."
+            }
+        ];
+
+        // --- STATE MANAGEMENT ---
+        let state = {
+            // Start with a copy of the full data set to filter against
+            projects: [...projectsData], 
+            filterStatus: 'All',
+            filterEngineer: 'All'
+        };
+
+        // --- CHART INSTANCES ---
+        let statusChartInstance = null;
+        let progressChartInstance = null; 
+
+        // --- COLOR HELPERS ---
+        function getStatusColor(status) {
+            // Define hex for chart/legend consistency
+            if (status.includes("IN PROGRESS")) return { bg: "bg-green-100", text: "text-green-800", border: "border-green-500", hex: "#22c55e" };
+            if (status.includes("PIPELINE")) return { bg: "bg-amber-100", text: "text-amber-800", border: "border-amber-400", hex: "#f59e0b" };
+            if (status.includes("COMPLETED")) return { bg: "bg-blue-100", text: "text-blue-800", border: "border-blue-500", hex: "#3b82f6" };
+            if (status.includes("MAINTENANCE")) return { bg: "bg-gray-100", text: "text-gray-800", border: "border-gray-500", hex: "#6b7280" };
+            if (status.includes("ON HOLD")) return { bg: "bg-red-100", text: "text-red-800", border: "border-red-500", hex: "#ef4444" };
+            return { bg: "bg-gray-100", text: "text-gray-800", border: "border-gray-200", hex: "#9ca3af" };
+        }
+
+        // --- DOM ELEMENTS ---
+        const projectGrid = document.getElementById('project-grid');
+        const kpiTotal = document.getElementById('kpi-total');
+        const kpiActive = document.getElementById('kpi-active');
+        const kpiPipeline = document.getElementById('kpi-pipeline');
+        const kpiHold = document.getElementById('kpi-hold');
+
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            // Set current date (optional, for aesthetics)
+            document.getElementById('current-date').textContent = new Date().toLocaleDateString('en-US', {
+                year: 'numeric', month: 'short', day: '2-digit'
+            });
+
+            renderDashboard();
+            setupEventListeners();
+        });
+
+        function setupEventListeners() {
+            document.getElementById('filter-status').addEventListener('change', (e) => {
+                state.filterStatus = e.target.value;
+                filterProjects();
+            });
+            document.getElementById('filter-engineer').addEventListener('change', (e) => {
+                state.filterEngineer = e.target.value;
+                filterProjects();
+            });
+            document.getElementById('reset-filters').addEventListener('click', () => {
+                document.getElementById('filter-status').value = 'All';
+                document.getElementById('filter-engineer').value = 'All';
+                state.filterStatus = 'All';
+                state.filterEngineer = 'All';
+                filterProjects();
+            });
+        }
+
+        function filterProjects() {
+            state.projects = projectsData.filter(p => {
+                const statusMatch = state.filterStatus === 'All' || p.status.includes(state.filterStatus);
+                const engMatch = state.filterEngineer === 'All' || p.engineer === state.filterEngineer;
+                return statusMatch && engMatch;
+            });
+            renderDashboard();
+        }
+
+        function renderDashboard() {
+            updateKPIs();
+            renderGrid();
+            updateCharts();
+            renderStatusLegend(); // NEW: Render the list view next to the chart
+        }
+
+        function updateKPIs() {
+            // KPIs reflect the filtered view
+            const data = projectsData; // Use full data for KPI count accuracy
+            
+            kpiTotal.textContent = data.length; 
+            kpiActive.textContent = data.filter(p => p.status.includes("IN PROGRESS")).length;
+            kpiPipeline.textContent = data.filter(p => p.status.includes("PIPELINE")).length;
+            kpiHold.textContent = data.filter(p => p.status.includes("ON HOLD") || p.status.includes("MAINTENANCE")).length; 
+        }
+
+        function renderGrid() {
+            projectGrid.innerHTML = '';
+            
+            if (state.projects.length === 0) {
+                projectGrid.innerHTML = `<div class="col-span-full text-center py-10 text-stone-500">No projects match the current filters.</div>`;
+                return;
+            }
+
+            state.projects.forEach(project => {
+                const style = getStatusColor(project.status);
+                
+                const card = document.createElement('div');
+                card.className = `bg-white rounded-xl shadow-sm border-t-4 ${style.border} p-5 project-card flex flex-col justify-between h-full border-x border-b border-stone-200`;
+                
+                // Card HTML Structure
+                card.innerHTML = `
+                    <div>
+                        <div class="flex justify-between items-start mb-2">
+                            <span class="text-xs font-mono text-stone-400 bg-stone-100 px-2 py-1 rounded">${project.id}</span>
+                            <span class="text-xs font-bold px-2 py-1 rounded-full ${style.bg} ${style.text}">
+                                ${project.status}
+                            </span>
+                        </div>
+                        <h3 class="text-lg font-bold text-stone-800 mb-1">${project.name}</h3>
+                        <p class="text-sm text-stone-500 mb-4">${project.type}</p>
+                        
+                        <div class="space-y-3">
+                            <!-- Progress Bar -->
+                            <div>
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span class="text-stone-500">Progress</span>
+                                    <span class="font-bold text-stone-700">${project.progress}%</span>
+                                </div>
+                                <div class="w-full bg-stone-200 rounded-full h-2">
+                                    <div class="bg-stone-800 h-2 rounded-full" style="width: ${project.progress}%"></div>
+                                </div>
+                            </div>
+
+                            <!-- Details Grid -->
+                            <div class="grid grid-cols-2 gap-2 text-sm mt-4">
+                                <div>
+                                    <p class="text-xs text-stone-400">Engineer</p>
+                                    <p class="font-medium text-stone-700">${project.engineer}</p>
+                                </div>
+                                <div>
+                                    <p class="text-xs text-stone-400">Team Size</p>
+                                    <p class="font-medium text-stone-700">👥 ${project.teamSize}</p>
+                                </div>
+                                <div>
+                                    <p class="text-xs text-stone-400">Target Date</p>
+                                    <p class="font-medium text-stone-700">${project.targetDate}</p>
+                                </div>
+                                <div>
+                                    <p class="text-xs text-stone-400">Priority</p>
+                                    <p class="font-medium ${project.priority === 'High' ? 'text-orange-600' : 'text-stone-700'}">${project.priority}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Milestone & Notes Footer -->
+                    <div class="mt-5 pt-4 border-t border-stone-100">
+                        <div class="mb-2">
+                            <p class="text-xs font-semibold text-stone-500 uppercase">Current Milestone</p>
+                            <p class="text-sm text-stone-800">${project.milestone}</p>
+                        </div>
+                        <div class="bg-yellow-50 p-2 rounded border border-yellow-100">
+                            <p class="text-xs text-stone-500 italic">" ${project.notes} "</p>
+                        </div>
+                    </div>
+                `;
+                projectGrid.appendChild(card);
+            });
+        }
+        
+        // NEW FUNCTION: Renders the detailed list of projects grouped by status
+        function renderStatusLegend() {
+            const legendDiv = document.getElementById('status-legend');
+            if (!legendDiv) return;
+
+            // Group projects by status using the original full data set
+            const groupedProjects = projectsData.reduce((acc, project) => {
+                const status = project.status;
+                if (!acc[status]) {
+                    acc[status] = [];
+                }
+                acc[status].push(project.name);
+                return acc;
+            }, {});
+
+            let legendHtml = '<p class="text-xs font-bold text-stone-800 uppercase mb-3 border-b pb-1 border-stone-100">Site Breakdown</p>';
+
+            // Define order for display
+            const statusOrder = ["IN PROGRESS", "PIPELINE", "MAINTENANCE", "ON HOLD", "COMPLETED"];
+            
+            statusOrder.forEach(status => {
+                const names = groupedProjects[status];
+                if (names && names.length > 0) {
+                    const style = getStatusColor(status);
+                    legendHtml += `
+                        <div class="mb-3">
+                            <h4 class="text-sm font-semibold flex items-center mb-1 ${style.text}">
+                                <span class="status-dot" style="background-color: ${style.hex};"></span>
+                                ${status} (${names.length})
+                            </h4>
+                            <ul class="ml-2 space-y-0.5">
+                                ${names.map(name => `<li class="text-xs text-stone-600 truncate"> - ${name}</li>`).join('')}
+                            </ul>
+                        </div>
+                    `;
+                }
+            });
+
+            legendDiv.innerHTML = legendHtml;
+        }
+
+        function updateCharts() {
+            // Prepare Data for Status Chart (Reflects Filtered View)
+            // Note: We use the full projectsData here for a global portfolio view in the chart
+            const statusCounts = {
+                'IN PROGRESS': 0, 'PIPELINE': 0, 'MAINTENANCE': 0, 'ON HOLD': 0, 'COMPLETED': 0
+            };
+            
+            // Calculate status counts based on full project data
+            projectsData.forEach(p => {
+                if(p.status.includes('IN PROGRESS')) statusCounts['IN PROGRESS']++;
+                else if(p.status.includes('PIPELINE')) statusCounts['PIPELINE']++;
+                else if(p.status.includes('COMPLETED')) statusCounts['COMPLETED']++;
+                else if(p.status.includes('ON HOLD')) statusCounts['ON HOLD']++;
+                else if(p.status.includes('MAINTENANCE')) statusCounts['MAINTENANCE']++;
+            });
+
+            // Prepare Data for Progress Chart (Only IN PROGRESS Projects)
+            const activeProjects = projectsData.filter(p => p.status === "IN PROGRESS").sort((a, b) => a.progress - b.progress);
+
+            const progressLabels = activeProjects.map(p => `${p.engineer.split(' ')[0]} - ${p.name.split(' ')[0]}`);
+            const progressData = activeProjects.map(p => p.progress);
+            const targetDates = activeProjects.map(p => p.targetDate);
+
+
+            // --- RENDER STATUS CHART ---
+            const ctxStatus = document.getElementById('statusChart').getContext('2d');
+            if (statusChartInstance) statusChartInstance.destroy();
+
+            statusChartInstance = new Chart(ctxStatus, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(statusCounts).filter(k => statusCounts[k] > 0),
+                    datasets: [{
+                        data: Object.values(statusCounts).filter(v => v > 0),
+                        backgroundColor: ['#22c55e', '#f59e0b', '#6b7280', '#ef4444', '#3b82f6'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }, // Hide chart legend since we added a custom list
+                    },
+                    layout: { padding: 10 }
+                }
+            });
+
+            // --- RENDER PROGRESS BAR CHART ---
+            const ctxProgress = document.getElementById('progressChart').getContext('2d');
+            if (progressChartInstance) progressChartInstance.destroy();
+
+            progressChartInstance = new Chart(ctxProgress, {
+                type: 'bar',
+                data: {
+                    labels: progressLabels,
+                    datasets: [{
+                        label: 'Current Progress (%)',
+                        data: progressData,
+                        backgroundColor: (context) => {
+                            const progress = context.dataset.data[context.dataIndex];
+                            if (progress < 25) return '#f87171'; // Red-400 (Low progress)
+                            if (progress < 70) return '#fbbf24'; // Amber-400 (Medium progress)
+                            return '#4ade80'; // Green-400 (High progress)
+                        },
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y', // Make it a horizontal bar chart
+                    scales: {
+                        x: { 
+                            beginAtZero: true, 
+                            max: 100, 
+                            title: { display: true, text: 'Progress (%)' },
+                            grid: { display: true, drawBorder: false } 
+                        },
+                        y: { 
+                            title: { display: true, text: 'Engineer - Project' },
+                            grid: { display: false } 
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                afterBody: (context) => {
+                                    // Add the target date to the tooltip
+                                    const index = context[0].dataIndex;
+                                    const date = targetDates[index];
+                                    return `\nTarget Date: ${date}`;
+                                }
+                            }
+                        }
+                    }
+                },
+                plugins: [{
+                    // Plugin to draw Target Date above the bars
+                    afterDatasetsDraw(chart) {
+                        const { ctx, data, chartArea: { left }, scales: { x } } = chart;
+                        ctx.save();
+                        
+                        data.datasets[0].data.forEach((datapoint, index) => {
+                            const bar = chart.getDatasetMeta(0).data[index];
+                            const date = targetDates[index];
+                            
+                            // Only draw if the bar is visible/has data
+                            if (datapoint > 0) {
+                                ctx.font = '500 10px "Inter"'; // Slightly smaller font
+                                ctx.fillStyle = '#444';
+                                ctx.textAlign = 'left';
+                                
+                                // Position the text slightly to the right of the bar's end
+                                const textX = x.getPixelForValue(datapoint) + 8; 
+                                const textY = bar.y;
+                                
+                                ctx.fillText(`Target: ${date}`, textX, textY + 4);
+                            }
+                        });
+                        ctx.restore();
+                    }
+                }]
+            });
+        }
+    </script>
+</body>
+</html>
